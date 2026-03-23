@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cast Your Vote – Online Voting System</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<script src="/js/app.js"></script>
+<script src="/js/navbar.js"></script>
+
+<main class="main-content">
+  <div class="container" style="max-width:900px;" id="ballot-wrap">
+    <div class="page-header">
+      <h1>Official Ballot</h1>
+      <p>Select one candidate below. Review your choice carefully before submitting.</p>
+    </div>
+    <div id="ballot-content">
+      <div class="empty-state">Loading ballot...</div>
+    </div>
+  </div>
+
+  <!-- Success State -->
+  <div class="container" style="max-width:600px;display:none;" id="success-wrap">
+    <div style="background:white;border-radius:1.5rem;padding:3rem 2rem;box-shadow:var(--shadow-lg);border:1px solid var(--slate-200);text-align:center;position:relative;overflow:hidden;">
+      <div style="position:absolute;top:0;left:0;right:0;height:4px;background:linear-gradient(90deg,#4ade80,#22c55e);"></div>
+      <div style="font-size:5rem;margin-bottom:1rem;">✅</div>
+      <h1 style="font-size:2.25rem;font-weight:900;margin-bottom:1rem;">Vote Verified</h1>
+      <p style="color:var(--slate-600);font-size:1rem;max-width:400px;margin:0 auto 1.5rem;">
+        Your ballot has been sealed and anonymously recorded. Thank you for participating in the democratic process.
+      </p>
+      <div class="success-receipt" id="receipt-code"></div>
+      <a href="/pages/voter-dashboard.html" class="btn btn-primary btn-lg">Return to Dashboard</a>
+    </div>
+  </div>
+</main>
+
+<script>
+  let selectedId = null;
+  let candidates = [];
+
+  async function loadPage() {
+    const session = await requireVoter();
+    if (!session) return;
+    renderNavbar();
+
+    if (session.hasVoted) {
+      window.location.href = '/pages/voter-dashboard.html';
+      return;
+    }
+
+    const [status, cands] = await Promise.all([
+      API.get('/election/status').catch(() => ({ status: 'not_started' })),
+      API.get('/candidates').catch(() => []),
+    ]);
+
+    if (status.status !== 'active') {
+      document.getElementById('ballot-content').innerHTML = `
+        <div style="text-align:center;padding:3rem;background:#fffbeb;border:1px solid #fde68a;border-radius:1rem;margin-top:1rem;">
+          <div style="font-size:3rem;margin-bottom:1rem;">⚠️</div>
+          <h2 style="color:#92400e;font-size:1.5rem;font-weight:700;">Voting is not currently active</h2>
+          <p style="color:#a16207;margin:.75rem 0 1.5rem;">The election is either pending start or has already concluded.</p>
+          <a href="/pages/voter-dashboard.html" class="btn btn-outline">Return to Dashboard</a>
+        </div>`;
+      return;
+    }
+
+    candidates = cands;
+    renderBallot(cands);
+  }
+
+  function renderBallot(cands) {
+    if (!cands.length) {
+      document.getElementById('ballot-content').innerHTML = `<div class="empty-state">No candidates have been added to this ballot yet.</div>`;
+      return;
+    }
+
+    const grid = cands.map(c => `
+      <label class="ballot-card" id="card-${c.id}" onclick="selectCandidate(${c.id})">
+        <input type="radio" name="candidate" value="${c.id}" id="radio-${c.id}">
+        <div class="ballot-symbol">${esc(c.symbol) || '👤'}</div>
+        <div class="ballot-name">${esc(c.name)}</div>
+        <div class="ballot-party">${esc(c.party)}</div>
+        ${c.description ? `<div class="ballot-desc">"${esc(c.description)}"</div>` : ''}
+      </label>
+    `).join('');
+
+    document.getElementById('ballot-content').innerHTML = `
+      <div class="ballot-grid">${grid}</div>
+      <div style="margin-top:2.5rem;padding-top:1.5rem;border-top:1px solid var(--slate-200);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;">
+        <p id="selection-hint" class="text-muted text-sm">Please select a candidate to proceed.</p>
+        <button id="submit-btn" class="btn btn-primary btn-lg" disabled onclick="submitVote()">
+          Submit Official Vote
+        </button>
+      </div>
+    `;
+  }
+
+  function selectCandidate(id) {
+    selectedId = id;
+    document.querySelectorAll('.ballot-card').forEach(card => card.classList.remove('selected'));
+    document.getElementById(`card-${id}`).classList.add('selected');
+    document.getElementById(`radio-${id}`).checked = true;
+    document.getElementById('submit-btn').disabled = false;
+    const name = candidates.find(c => c.id === id)?.name || '';
+    document.getElementById('selection-hint').textContent = `You have selected: ${name}`;
+  }
+
+  async function submitVote() {
+    if (!selectedId) return;
+    const name = candidates.find(c => c.id === selectedId)?.name || 'this candidate';
+    if (!confirm(`You are about to vote for "${name}". This cannot be undone. Confirm?`)) return;
+
+    const btn = document.getElementById('submit-btn');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Processing...';
+    try {
+      await API.post('/votes', { candidateId: selectedId });
+      // Show success screen
+      document.getElementById('ballot-wrap').style.display = 'none';
+      document.getElementById('success-wrap').style.display = 'block';
+      const receipt = 'RECEIPT-' + Math.random().toString(36).substring(2,10).toUpperCase() + '-' + Date.now().toString(36).toUpperCase();
+      document.getElementById('receipt-code').textContent = receipt;
+    } catch(e) {
+      showToast(e.message, 'error');
+      btn.disabled = false; btn.textContent = 'Submit Official Vote';
+    }
+  }
+
+  function esc(str) { return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+  loadPage();
+</script>
+</body>
+</html>

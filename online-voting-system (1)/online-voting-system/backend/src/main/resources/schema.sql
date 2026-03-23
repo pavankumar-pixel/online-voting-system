@@ -1,0 +1,56 @@
+
+
+CREATE DATABASE IF NOT EXISTS voting_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE voting_db;
+
+
+CREATE TABLE IF NOT EXISTS admins (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(100) NOT NULL UNIQUE,
+    password_hash VARCHAR(255) NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+
+CREATE TABLE IF NOT EXISTS voters (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    voter_id VARCHAR(100) NOT NULL UNIQUE,
+    name VARCHAR(200) NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    email VARCHAR(200),
+    has_voted BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+
+CREATE TABLE IF NOT EXISTS candidates (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(200) NOT NULL,
+    party VARCHAR(200) NOT NULL,
+    symbol VARCHAR(10),
+    photo_url VARCHAR(500),
+    description TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+
+CREATE TABLE IF NOT EXISTS election (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    status VARCHAR(50) NOT NULL DEFAULT 'not_started',
+    started_at DATETIME,
+    ended_at DATETIME,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+
+CREATE TABLE IF NOT EXISTS votes (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    voter_id BIGINT NOT NULL,
+    candidate_id BIGINT NOT NULL,
+    cast_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (voter_id) REFERENCES voters(id),
+    FOREIGN KEY (candidate_id) REFERENCES candidates(id)
+);
+
+INSERT IGNORE INTO admins (username, password_hash)
+VALUES ('admin', 'admin123');

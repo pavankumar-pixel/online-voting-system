@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard – Online Voting System</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<script src="/js/app.js"></script>
+<script src="/js/navbar.js"></script>
+
+<main class="main-content">
+  <div class="container">
+    <div class="flex-between mb-6" style="flex-wrap:wrap;gap:1rem;">
+      <div class="page-header" style="margin-bottom:0;">
+        <h1>Admin Dashboard</h1>
+        <p>Manage election lifecycle and view key metrics.</p>
+      </div>
+      <div id="election-controls" style="display:flex;gap:.75rem;background:white;padding:.75rem;border-radius:.75rem;border:1px solid var(--slate-200);">
+        <span class="text-muted text-sm" style="align-self:center;">Loading...</span>
+      </div>
+    </div>
+
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">System Status</div>
+        <div id="stat-status" class="stat-value" style="font-size:1.4rem;">—</div>
+        <div id="stat-status-sub" class="stat-sub">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Votes Cast</div>
+        <div id="stat-votes" class="stat-value">—</div>
+        <div id="stat-votes-sub" class="stat-sub">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Voter Turnout</div>
+        <div id="stat-turnout" class="stat-value">—%</div>
+        <div class="progress-bar"><div id="turnout-bar" class="progress-fill" style="width:0%"></div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Candidates</div>
+        <div id="stat-candidates" class="stat-value">—</div>
+        <div class="stat-sub">Registered for ballot</div>
+      </div>
+    </div>
+
+
+    <div class="section-cards">
+      <div class="section-card">
+        <div class="section-card-icon icon-bg-blue">👤</div>
+        <h3>Manage Candidates</h3>
+        <p>Add new candidates, update details, or remove them from the ballot.</p>
+        <a href="/pages/admin-candidates.html" class="btn btn-outline">View Candidates Roster</a>
+      </div>
+      <div class="section-card">
+        <div class="section-card-icon icon-bg-indigo">👥</div>
+        <h3>Manage Voters</h3>
+        <p>Register new voters, distribute credentials, and monitor turnout.</p>
+        <a href="/pages/admin-voters.html" class="btn btn-outline">View Registered Voters</a>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+  let electionStatus = '';
+
+  async function loadDashboard() {
+    const session = await requireAdmin();
+    if (!session) return;
+    renderNavbar();
+
+    const [statusData, voters, candidates] = await Promise.all([
+      API.get('/election/status').catch(() => ({})),
+      API.get('/voters').catch(() => []),
+      API.get('/candidates').catch(() => []),
+    ]);
+
+    electionStatus = statusData.status || 'not_started';
+    const totalVoters = voters.length || 0;
+    const votedCount = voters.filter(v => v.hasVoted).length;
+    const turnout = totalVoters > 0 ? Math.round(votedCount / totalVoters * 100) : 0;
+
+    document.getElementById('stat-status').textContent = electionStatus.replace('_',' ').toUpperCase();
+    document.getElementById('stat-status-sub').textContent = electionStatus === 'active' ? 'Voting is currently open' : 'Voting is closed';
+    document.getElementById('stat-votes').textContent = statusData.totalVotes ?? 0;
+    document.getElementById('stat-votes-sub').textContent = `Out of ${totalVoters} registered voters`;
+    document.getElementById('stat-turnout').textContent = `${turnout}%`;
+    document.getElementById('turnout-bar').style.width = `${turnout}%`;
+    document.getElementById('stat-candidates').textContent = candidates.length;
+
+    renderElectionControls(electionStatus);
+  }
+
+  function renderElectionControls(status) {
+    const el = document.getElementById('election-controls');
+    if (status === 'not_started') {
+      el.innerHTML = `<button class="btn btn-success" onclick="startElection()">▶ Start Election</button>`;
+    } else if (status === 'active') {
+      el.innerHTML = `<button class="btn btn-danger" onclick="endElection()">⏹ End Election</button>`;
+    } else {
+      el.innerHTML = `<span style="padding:.5rem 1rem;background:var(--slate-100);border-radius:.5rem;font-size:.9rem;color:var(--slate-500);">⚠️ Election Concluded</span>`;
+    }
+  }
+
+  async function startElection() {
+    if (!confirm('Start the election now? Voters will be able to cast votes.')) return;
+    try {
+      await API.post('/election/start');
+      showToast('Election started! Voters can now cast their votes.', 'success');
+      loadDashboard();
+    } catch(e) { showToast(e.message, 'error'); }
+  }
+
+  async function endElection() {
+    if (!confirm('End the election? This will close voting permanently.')) return;
+    try {
+      await API.post('/election/end');
+      showToast('Election ended. Results are now final.', 'success');
+      loadDashboard();
+    } catch(e) { showToast(e.message, 'error'); }
+  }
+
+  loadDashboard();
+</script>
+</body>
+</html>

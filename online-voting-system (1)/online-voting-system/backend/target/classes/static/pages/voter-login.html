@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voter Login – Online Voting System</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<script src="/js/app.js"></script>
+<script src="/js/navbar.js"></script>
+
+<main class="main-content login-page">
+  <div class="login-card">
+    <div class="login-icon" style="background:#dbeafe;">🗳️</div>
+    <h2>Voter Login</h2>
+    <p class="subtitle">Sign in to cast your secure vote</p>
+
+    <div id="error-alert" class="alert alert-danger hidden"></div>
+
+    <div class="form-group">
+      <label class="form-label" for="voterId">Voter ID</label>
+      <input class="form-control h12" id="voterId" type="text" placeholder="e.g. V-12345" autocomplete="username" style="font-family:monospace;letter-spacing:.05em;">
+    </div>
+    <div class="form-group">
+      <label class="form-label" for="password">Password</label>
+      <input class="form-control h12" id="password" type="password" placeholder="••••••••" autocomplete="current-password">
+    </div>
+    <button id="login-btn" class="btn btn-primary btn-block btn-lg" style="margin-top:1rem;">
+      Access Ballot
+    </button>
+
+    <p class="text-muted text-sm text-center" style="margin-top:1.25rem;">
+      Need help? Contact your election administrator for credentials.
+    </p>
+  </div>
+</main>
+
+<script>
+  renderNavbar();
+
+  const errEl = document.getElementById('error-alert');
+  const btn = document.getElementById('login-btn');
+
+  async function doLogin() {
+    const voterId = document.getElementById('voterId').value.trim();
+    const password = document.getElementById('password').value;
+    if (!voterId || !password) { showErr('Voter ID and password are required.'); return; }
+
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Verifying...';
+    errEl.classList.add('hidden');
+
+    try {
+      await API.post('/auth/voter/login', { voterId, password });
+      showToast('Login successful!', 'success');
+      window.location.href = '/pages/voter-dashboard.html';
+    } catch(e) {
+      showErr(e.message || 'Invalid Voter ID or password.');
+      btn.disabled = false;
+      btn.textContent = 'Access Ballot';
+    }
+  }
+
+  function showErr(msg) { errEl.textContent = msg; errEl.classList.remove('hidden'); }
+
+  btn.onclick = doLogin;
+  document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+</script>
+</body>
+</html>

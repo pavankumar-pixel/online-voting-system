@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Candidates –Online Voting System</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<script src="/js/app.js"></script>
+<script src="/js/navbar.js"></script>
+
+<main class="main-content">
+  <div class="container">
+    <div class="flex-between mb-6" style="flex-wrap:wrap;gap:1rem;">
+      <div class="page-header" style="margin-bottom:0;">
+        <h1>Candidates</h1>
+        <p>Manage the ballot roster.</p>
+      </div>
+      <button id="add-btn" class="btn btn-primary" onclick="openModal('add-modal')">
+        + Add Candidate
+      </button>
+    </div>
+
+    <div id="election-notice" class="alert alert-warning hidden">
+      <strong>Notice:</strong> The election has already started or ended. You cannot modify the candidate list at this time.
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:70px;">Symbol</th>
+            <th>Candidate Name</th>
+            <th>Party</th>
+            <th>Added On</th>
+            <th class="text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="candidates-body">
+          <tr><td colspan="5" class="empty-state">Loading candidates...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+
+<div class="modal-overlay" id="add-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Add New Candidate</h3>
+      <button class="modal-close" onclick="closeModal('add-modal')">×</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Full Name *</label>
+      <input class="form-control" id="c-name" type="text" placeholder="e.g. Jane Smith" required>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Party / Affiliation *</label>
+      <input class="form-control" id="c-party" type="text" placeholder="e.g. Democratic Party" required>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Symbol / Emoji <span class="text-muted">(optional)</span></label>
+      <input class="form-control" id="c-symbol" type="text" placeholder="🦅">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Description / Slogan <span class="text-muted">(optional)</span></label>
+      <input class="form-control" id="c-desc" type="text" placeholder="e.g. Change we can believe in">
+    </div>
+    <button id="save-btn" class="btn btn-primary btn-block" style="margin-top:1rem;" onclick="addCandidate()">
+      Add to Ballot
+    </button>
+  </div>
+</div>
+
+<script>
+  let electionActive = false;
+
+  async function loadPage() {
+    const session = await requireAdmin();
+    if (!session) return;
+    renderNavbar();
+
+    const [status, candidates] = await Promise.all([
+      API.get('/election/status').catch(() => ({})),
+      API.get('/candidates').catch(() => []),
+    ]);
+
+    electionActive = status.status !== 'not_started';
+    if (electionActive) {
+      document.getElementById('election-notice').classList.remove('hidden');
+      document.getElementById('add-btn').disabled = true;
+    }
+
+    renderTable(candidates);
+  }
+
+  function renderTable(candidates) {
+    const tbody = document.getElementById('candidates-body');
+    if (!candidates.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No candidates added yet.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = candidates.map(c => `
+      <tr>
+        <td style="font-size:1.8rem;">${c.symbol || '👤'}</td>
+        <td><strong>${esc(c.name)}</strong></td>
+        <td>${esc(c.party)}</td>
+        <td class="text-muted">${fmtDate(c.createdAt)}</td>
+        <td class="text-right">
+          <button class="btn-icon-danger" ${electionActive ? 'disabled title="Election in progress"' : ''}
+            onclick="deleteCandidate(${c.id}, '${esc(c.name)}')">🗑</button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function addCandidate() {
+    const name = document.getElementById('c-name').value.trim();
+    const party = document.getElementById('c-party').value.trim();
+    const symbol = document.getElementById('c-symbol').value.trim();
+    const description = document.getElementById('c-desc').value.trim();
+
+    if (!name || !party) { showToast('Name and party are required.', 'error'); return; }
+
+    const btn = document.getElementById('save-btn');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Adding...';
+    try {
+      await API.post('/candidates', { name, party, symbol, description });
+      showToast('Candidate added to ballot!', 'success');
+      closeModal('add-modal');
+      document.getElementById('c-name').value = '';
+      document.getElementById('c-party').value = '';
+      document.getElementById('c-symbol').value = '';
+      document.getElementById('c-desc').value = '';
+      const candidates = await API.get('/candidates');
+      renderTable(candidates);
+    } catch(e) {
+      showToast(e.message, 'error');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Add to Ballot';
+    }
+  }
+
+  async function deleteCandidate(id, name) {
+    if (!confirm(`Remove "${name}" from the ballot?`)) return;
+    try {
+      await API.del('/candidates/' + id);
+      showToast('Candidate removed.', 'success');
+      const candidates = await API.get('/candidates');
+      renderTable(candidates);
+    } catch(e) { showToast(e.message, 'error'); }
+  }
+
+  function esc(str) { return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+  loadPage();
+</script>
+</body>
+</html>

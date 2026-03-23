@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title> Online Voting System</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<script src="/js/app.js"></script>
+<script src="/js/navbar.js"></script>
+
+<main class="main-content">
+
+  <section class="hero">
+    <img class="hero-bg" src="/images/hero-bg.png" alt="">
+    <div class="hero-content">
+      <div class="hero-badge">
+        <span class="pulse pulse-yellow" id="status-pulse"></span>
+        Election Status: <strong id="hero-status">LOADING...</strong>
+      </div>
+      <h1>Secure &amp; Transparent<br><span>Online Voting</span></h1>
+      <p>Empowering organizations with a modern, verifiable, and completely digital voting experience. Your vote matters — make it count securely.</p>
+      <div class="hero-btns">
+        <a href="/pages/voter-login.html" class="btn btn-white btn-lg">Cast Your Vote →</a>
+        <a href="/pages/results.html" class="btn btn-glass btn-lg">View Live Results</a>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="features">
+    <div style="text-align:center;margin-bottom:3rem;">
+      <h2 style="font-size:1.875rem;font-weight:800;">System Features</h2>
+      <p class="text-muted" style="margin-top:.5rem;max-width:520px;margin-left:auto;margin-right:auto;">
+        Our platform guarantees integrity while providing a seamless experience for both administrators and voters.
+      </p>
+    </div>
+    <div class="features-grid">
+      <div class="feature-card">
+        <div class="feature-icon icon-blue">🛡️</div>
+        <h3>Secure Authentication</h3>
+        <p>Voters access the system using unique IDs and secure passwords, preventing unauthorized access and duplicate votes.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon icon-indigo">👥</div>
+        <h3>Easy Management</h3>
+        <p>Administrators can effortlessly add candidates, manage the voter registry, and control the election lifecycle.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon icon-cyan">📊</div>
+        <h3>Real-time Results</h3>
+        <p>Watch the election unfold with beautiful live-updating charts and transparent counting mechanisms.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  (async () => {
+    try {
+      const status = await API.get('/election/status');
+      const s = status.status;
+      const el = document.getElementById('hero-status');
+      const pulse = document.getElementById('status-pulse');
+      el.textContent = s.replace('_', ' ').toUpperCase();
+      if (s === 'active') pulse.className = 'pulse pulse-green';
+      else if (s === 'ended') pulse.className = 'pulse pulse-red';
+      else pulse.className = 'pulse pulse-yellow';
+    } catch(e) {}
+    renderNavbar();
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Voter Registry –Online Voting System</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<script src="/js/app.js"></script>
+<script src="/js/navbar.js"></script>
+
+<main class="main-content">
+  <div class="container">
+    <div class="flex-between mb-6" style="flex-wrap:wrap;gap:1rem;">
+      <div class="page-header" style="margin-bottom:0;">
+        <h1>Voter Registry</h1>
+        <p>Manage approved voters and monitor turnout.</p>
+      </div>
+      <button class="btn btn-primary" onclick="openModal('add-modal')">
+        + Register Voter
+      </button>
+    </div>
+
+    <div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));margin-bottom:1.5rem;">
+      <div class="stat-card">
+        <div class="stat-label">Total Registered</div>
+        <div id="total-voters" class="stat-value">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Voted</div>
+        <div id="voted-count" class="stat-value" style="color:var(--success);">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Pending</div>
+        <div id="pending-count" class="stat-value" style="color:var(--warning);">—</div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Voter ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Registered On</th>
+            <th class="text-center">Has Voted</th>
+          </tr>
+        </thead>
+        <tbody id="voters-body">
+          <tr><td colspan="5" class="empty-state">Loading voters...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<div class="modal-overlay" id="add-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Register New Voter</h3>
+      <button class="modal-close" onclick="closeModal('add-modal')">×</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Voter ID (Unique) *</label>
+      <input class="form-control" id="v-id" type="text" placeholder="e.g. V-1001" required>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Full Name *</label>
+      <input class="form-control" id="v-name" type="text" required>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Login Password *</label>
+      <input class="form-control" id="v-pass" type="password" required>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Email <span class="text-muted">(optional)</span></label>
+      <input class="form-control" id="v-email" type="email">
+    </div>
+    <button id="save-btn" class="btn btn-primary btn-block" style="margin-top:1rem;" onclick="registerVoter()">
+      Register Voter
+    </button>
+  </div>
+</div>
+
+<script>
+  async function loadPage() {
+    const session = await requireAdmin();
+    if (!session) return;
+    renderNavbar();
+    await refreshVoters();
+  }
+
+  async function refreshVoters() {
+    const voters = await API.get('/voters').catch(() => []);
+    const voted = voters.filter(v => v.hasVoted).length;
+    document.getElementById('total-voters').textContent = voters.length;
+    document.getElementById('voted-count').textContent = voted;
+    document.getElementById('pending-count').textContent = voters.length - voted;
+    renderTable(voters);
+  }
+
+  function renderTable(voters) {
+    const tbody = document.getElementById('voters-body');
+    if (!voters.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="empty-state">No voters registered yet.</td></tr>`;
+      return;
+    }
+    tbody.innerHTML = voters.map(v => `
+      <tr>
+        <td class="font-mono"><strong>${esc(v.voterId)}</strong></td>
+        <td>${esc(v.name)}</td>
+        <td class="text-muted">${esc(v.email) || '—'}</td>
+        <td class="text-muted">${fmtDate(v.createdAt)}</td>
+        <td class="text-center">
+          ${v.hasVoted
+            ? '<span class="badge badge-success">✓ Yes</span>'
+            : '<span class="badge badge-muted">✗ No</span>'
+          }
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  async function registerVoter() {
+    const voterId = document.getElementById('v-id').value.trim();
+    const name = document.getElementById('v-name').value.trim();
+    const password = document.getElementById('v-pass').value;
+    const email = document.getElementById('v-email').value.trim();
+
+    if (!voterId || !name || !password) { showToast('Voter ID, name, and password are required.', 'error'); return; }
+
+    const btn = document.getElementById('save-btn');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Registering...';
+    try {
+      await API.post('/voters', { voterId, name, password, email });
+      showToast('Voter registered successfully!', 'success');
+      closeModal('add-modal');
+      document.getElementById('v-id').value = '';
+      document.getElementById('v-name').value = '';
+      document.getElementById('v-pass').value = '';
+      document.getElementById('v-email').value = '';
+      await refreshVoters();
+    } catch(e) {
+      showToast(e.message, 'error');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Register Voter';
+    }
+  }
+
+  function esc(str) { return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+  loadPage();
+</script>
+</body>
+</html>
